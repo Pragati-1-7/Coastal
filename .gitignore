@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Runtime data (recreated on first run)
+plastify-vision-agent/data/
+plasticpay-rag-app/data/*
+!plasticpay-rag-app/data/prices.json
+*/evals/report.json
+*/evals/photo_report.json
+
+# Team-only files (photos of people, slide deck) - not published
+DSC*.JPG
+*.pptx
+/best.pt
+
+# Local tooling
+.claude/
+.env
+*.log

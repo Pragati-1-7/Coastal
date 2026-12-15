@@ -1,0 +1,146 @@
+{
+  "meta": {
+    "city": "Mumbai",
+    "updated": "2026-12-15",
+    "currency": "INR",
+    "note": "Indicative rates compiled from public Mumbai kabadi/scrap rate lists (Nov-Dec 2026) and recycler market information. Real rates change weekly with grade, cleanliness, quantity and global commodity prices. The PlasticPay rate is what the programme pays at the lane collection point; the brand bonus is funded by companies under EPR (Extended Producer Responsibility) rules.",
+    "sources": [
+      "https://kabadiking.in/scrap-rates/mumbai",
+      "https://www.adinathscrap.in/blog/scrap-rate-today-mumbai-price-list/",
+      "https://www.nationalrecycling.in/local-scrap-rates/mumbai/",
+      "https://www.thekabadiwala.com/scrap-rates/Mumbai",
+      "https://www.cpcb.nic.in/uploads/plasticwaste/Co-processing_Guidelines_Final_23.05.17.pdf",
+      "https://www.ceew.in/plastic-waste-recycling"
+    ]
+  },
+  "categories": [
+    {
+      "id": "pet_bottles",
+      "names": {"en": "PET bottles (water/cold-drink bottles, resin code 1)", "hi": "पीईटी बोतलें (पानी/कोल्ड ड्रिंक की बोतल)", "mr": "पीईटी बाटल्या (पाणी/कोल्ड्रिंकच्या बाटल्या)"},
+      "keywords": ["pet", "bottle", "bottles", "water bottle", "cold drink", "botal", "botle", "बोतल", "बोतलें", "बाटली", "बाटल्या", "पीईटी"],
+      "unit": "kg", "market_min": 14, "market_max": 25, "plasticpay_rate": 18, "brand_bonus": 2, "min_qty": 1,
+      "buyers": ["PET recyclers making polyester fibre and food-grade rPET (e.g. Ganesha Ecosphere, Reliance Recron GreenGold line, Dalmia Polypro, JB Ecotex)", "Dharavi PET flake washing units via aggregators"],
+      "prep": "Empty, quick rinse, remove caps (caps go to hard plastic), crush flat. Keep clear and green bottles separate if possible."
+    },
+    {
+      "id": "hard_plastic",
+      "names": {"en": "Hard plastic HDPE/PP (buckets, shampoo/detergent bottles, crates, tubs, caps)", "hi": "सख्त प्लास्टिक (बाल्टी, शैम्पू/डिटर्जेंट बोतल, डिब्बे, ढक्कन)", "mr": "कडक प्लास्टिक (बादली, शॅम्पू/डिटर्जंट बाटली, डबे, झाकणे)"},
+      "keywords": ["hdpe", "pp", "hard plastic", "bucket", "shampoo", "detergent", "crate", "tub", "dabba", "balti", "बाल्टी", "डिब्बा", "सख्त प्लास्टिक", "कडक प्लास्टिक", "बादली", "डबा"],
+      "unit": "kg", "market_min": 12, "market_max": 22, "plasticpay_rate": 15, "brand_bonus": 2, "min_qty": 1,
+      "buyers": ["Plastic granule makers in the Dharavi and Bhiwandi recycling clusters", "HDPE/PP recyclers such as Banyan Nation (supply via aggregators)", "Pipe, bucket and crate manufacturers that use recycled granules"],
+      "prep": "Empty and rinse. Remove food. Broken buckets are fine."
+    },
+    {
+      "id": "plastic_film",
+      "names": {"en": "Clean plastic bags and film (LDPE carry bags, milk pouches, wrapping film)", "hi": "साफ प्लास्टिक थैलियाँ और दूध की थैली", "mr": "स्वच्छ प्लास्टिक पिशव्या आणि दुधाच्या पिशव्या"},
+      "keywords": ["bag", "bags", "film", "polythene", "panni", "milk pouch", "pouch", "carry bag", "थैली", "पन्नी", "पॉलिथीन", "दूध की थैली", "पिशवी", "पिशव्या", "दुधाची पिशवी"],
+      "unit": "kg", "market_min": 5, "market_max": 12, "plasticpay_rate": 7, "brand_bonus": 3, "min_qty": 2,
+      "buyers": ["LDPE film recyclers making garbage bags and agricultural film", "Plastic lumber / board makers", "Plastic-road projects (shredded film mixed into bitumen)"],
+      "prep": "Milk pouches: cut open, wash, dry. Bags must be dry and free of food. Stuff all film into one bag."
+    },
+    {
+      "id": "multilayer",
+      "names": {"en": "Multilayer packets (chips, biscuit, namkeen, gutkha wrappers, shiny pouches)", "hi": "मल्टीलेयर पैकेट (चिप्स, बिस्किट, नमकीन, गुटखा रैपर)", "mr": "मल्टीलेयर पाकिटे (चिप्स, बिस्किट, फरसाण, रॅपर)"},
+      "keywords": ["multilayer", "mlp", "chips", "wrapper", "wrappers", "packet", "biscuit", "namkeen", "kurkure", "gutkha", "sachet", "रैपर", "पैकेट", "चिप्स", "पाकीट", "पाकिटे", "रॅपर"],
+      "unit": "kg", "market_min": 0, "market_max": 3, "plasticpay_rate": 2, "brand_bonus": 3, "min_qty": 1,
+      "buyers": ["Cement plants that co-process plastic as alternative fuel (e.g. UltraTech, ACC, Ambuja kilns) under CPCB co-processing guidelines", "Pyrolysis (plastic-to-oil) plants", "Multilayer-to-board / furniture panel makers"],
+      "prep": "Shake out crumbs, keep dry, push many wrappers into one wrapper or bottle to keep them together. Kabadiwalas usually pay nothing for this; PlasticPay pays because brands fund it."
+    },
+    {
+      "id": "thermocol",
+      "names": {"en": "Thermocol / styrofoam (EPS packaging)", "hi": "थर्मोकोल", "mr": "थर्मोकोल"},
+      "keywords": ["thermocol", "styrofoam", "eps", "foam", "थर्मोकोल"],
+      "unit": "kg", "market_min": 0, "market_max": 5, "plasticpay_rate": 2, "brand_bonus": 0, "min_qty": 1,
+      "buyers": ["EPS densifier units that melt thermocol into blocks for photo-frame/moulding makers"],
+      "prep": "Clean, dry, no food. Very light: 1 kg is a big sack."
+    },
+    {
+      "id": "cardboard",
+      "names": {"en": "Cardboard / cartons", "hi": "गत्ता / कार्टन", "mr": "पुठ्ठा / कार्टन"},
+      "keywords": ["cardboard", "carton", "box", "boxes", "gatta", "पुठ्ठा", "गत्ता", "कार्टन", "खोका", "बॉक्स"],
+      "unit": "kg", "market_min": 7, "market_max": 11, "plasticpay_rate": 8, "brand_bonus": 0, "min_qty": 2,
+      "buyers": ["Kraft paper mills (Maharashtra and Gujarat, e.g. Vapi cluster)", "Paper recycling programmes such as ITC WOW (Well-being Out of Waste)"],
+      "prep": "Flatten, keep dry. Wet or oily cardboard is not accepted."
+    },
+    {
+      "id": "newspaper",
+      "names": {"en": "Newspaper (raddi)", "hi": "अखबार (रद्दी)", "mr": "वर्तमानपत्र (रद्दी)"},
+      "keywords": ["newspaper", "raddi", "paper", "akhbar", "रद्दी", "अखबार", "पेपर", "वर्तमानपत्र"],
+      "unit": "kg", "market_min": 13, "market_max": 18, "plasticpay_rate": 14, "brand_bonus": 0, "min_qty": 2,
+      "buyers": ["Newsprint and paper mills", "Paper bag makers"],
+      "prep": "Stack and tie with string. Keep dry."
+    },
+    {
+      "id": "mixed_paper",
+      "names": {"en": "Books, notebooks and office paper", "hi": "किताबें, कॉपी, ऑफिस पेपर", "mr": "पुस्तके, वह्या, कागद"},
+      "keywords": ["book", "books", "notebook", "copy", "office paper", "kitab", "किताब", "कॉपी", "पुस्तक", "वही", "वह्या", "कागद"],
+      "unit": "kg", "market_min": 10, "market_max": 15, "plasticpay_rate": 11, "brand_bonus": 0, "min_qty": 2,
+      "buyers": ["Paper mills (writing/printing grade)"],
+      "prep": "Remove plastic covers and spiral binding. Keep dry."
+    },
+    {
+      "id": "glass",
+      "names": {"en": "Glass bottles and jars", "hi": "कांच की बोतलें और जार", "mr": "काचेच्या बाटल्या आणि बरण्या"},
+      "keywords": ["glass", "kanch", "kaanch", "beer bottle", "jar", "कांच", "काँच", "शीशा", "काच", "बरणी"],
+      "unit": "kg", "market_min": 1, "market_max": 3, "plasticpay_rate": 2, "brand_bonus": 0, "min_qty": 5,
+      "buyers": ["Glass container manufacturers that melt cullet (e.g. AGI Greenpac, HNG) via cullet dealers", "Whole beer/liquor bottles are bought per piece by bottle traders"],
+      "prep": "Keep whole bottles whole. Broken glass must be wrapped in thick paper or a box and labelled SHARP."
+    },
+    {
+      "id": "aluminium_cans",
+      "names": {"en": "Aluminium cans and foil trays", "hi": "एल्युमिनियम कैन", "mr": "ॲल्युमिनियम कॅन"},
+      "keywords": ["aluminium", "aluminum", "can", "cans", "tin can", "एल्युमिनियम", "कैन", "ॲल्युमिनियम", "कॅन", "अल्युमिनियम"],
+      "unit": "kg", "market_min": 90, "market_max": 130, "plasticpay_rate": 100, "brand_bonus": 0, "min_qty": 0.5,
+      "buyers": ["Aluminium can recyclers (e.g. Hindalco can-to-can recycling)", "Secondary aluminium smelters"],
+      "prep": "Empty and crush. About 60-70 cans make 1 kg."
+    },
+    {
+      "id": "iron_steel",
+      "names": {"en": "Iron and steel scrap", "hi": "लोहा / स्टील कबाड़", "mr": "लोखंड / स्टील भंगार"},
+      "keywords": ["iron", "steel", "loha", "tin", "metal", "लोहा", "स्टील", "लोखंड", "भंगार", "कबाड़"],
+      "unit": "kg", "market_min": 25, "market_max": 35, "plasticpay_rate": 28, "brand_bonus": 0, "min_qty": 2,
+      "buyers": ["Steel re-rolling mills and foundries via scrap dealers"],
+      "prep": "No sharp edges loose; tie rods together."
+    },
+    {
+      "id": "copper",
+      "names": {"en": "Copper wire (stripped)", "hi": "तांबे का तार", "mr": "तांब्याची तार"},
+      "keywords": ["copper", "tamba", "wire", "तांबा", "तार", "तांब्या", "तांबे"],
+      "unit": "kg", "market_min": 650, "market_max": 900, "plasticpay_rate": 700, "brand_bonus": 0, "min_qty": 0.2,
+      "buyers": ["Copper refiners and wire makers via metal dealers"],
+      "prep": "Never burn wire to remove plastic (toxic smoke, illegal). Strip by cutting, or sell unstripped at a lower rate."
+    },
+    {
+      "id": "e_waste",
+      "names": {"en": "E-waste (old phones, chargers, small electronics)", "hi": "ई-कचरा (पुराने फोन, चार्जर)", "mr": "ई-कचरा (जुने फोन, चार्जर)"},
+      "keywords": ["e-waste", "ewaste", "phone", "mobile", "charger", "electronic", "laptop", "remote", "फोन", "मोबाइल", "चार्जर", "ई-कचरा", "मोबाईल"],
+      "unit": "kg", "market_min": 10, "market_max": 30, "plasticpay_rate": 15, "brand_bonus": 0, "min_qty": 0.5,
+      "buyers": ["CPCB-authorised e-waste recyclers (e.g. Eco Recycling Ltd in Vasai, Attero) through registered collection centres"],
+      "prep": "Do not break open. Remove batteries if swollen and hand them separately. Delete personal data from phones."
+    },
+    {
+      "id": "cooking_oil",
+      "names": {"en": "Used cooking oil", "hi": "इस्तेमाल किया हुआ खाने का तेल", "mr": "वापरलेले खाद्यतेल"},
+      "keywords": ["oil", "cooking oil", "used oil", "tel", "तेल", "खाद्यतेल"],
+      "unit": "litre", "market_min": 30, "market_max": 50, "plasticpay_rate": 35, "brand_bonus": 0, "min_qty": 1,
+      "buyers": ["Biodiesel makers registered under FSSAI RUCO (Repurpose Used Cooking Oil)"],
+      "prep": "Cool, filter, store in a closed plastic can. Never pour oil into the drain - it blocks nallahs."
+    },
+    {
+      "id": "textiles",
+      "names": {"en": "Old clothes and textiles", "hi": "पुराने कपड़े", "mr": "जुने कपडे"},
+      "keywords": ["clothes", "cloth", "textile", "kapda", "kapde", "saree", "कपड़े", "कपड़ा", "कपडे", "साडी"],
+      "unit": "kg", "market_min": 2, "market_max": 8, "plasticpay_rate": 3, "brand_bonus": 0, "min_qty": 2,
+      "buyers": ["Textile recyclers (shoddy yarn, Panipat cluster)", "Industrial wiping-rag makers"],
+      "prep": "Dry and bundled. Wearable clothes can be donated instead."
+    },
+    {
+      "id": "wet_waste",
+      "names": {"en": "Wet / kitchen waste", "hi": "गीला कचरा / रसोई का कचरा", "mr": "ओला कचरा / स्वयंपाकघरातील कचरा"},
+      "keywords": ["wet", "kitchen", "food", "vegetable", "organic", "गीला", "सब्जी", "खाना", "ओला", "भाजी"],
+      "unit": "kg", "market_min": 0, "market_max": 0, "plasticpay_rate": 0, "brand_bonus": 0, "min_qty": 0,
+      "buyers": ["BMC wet-waste collection, community compost pits and biogas plants (no cash value, but green points in PlasticPay)"],
+      "prep": "Keep separate in a closed bin. Hand it to the BMC/society collector daily. Never throw it in the nallah."
+    }
+  ]
+}

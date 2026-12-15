@@ -1,0 +1,11 @@
+# tested with Python 3.13, versions in comments
+ultralytics>=8.3.0        # 8.4.239 (pulls torch, CPU build is fine)
+opencv-python>=4.9        # 5.1.0
+langgraph>=0.2.50         # 1.3.3
+ollama>=0.4.0             # 0.6.5
+pydantic>=2.6             # 2.12.5
+pyyaml>=6.0               # 6.0.3
+fastapi>=0.110            # 0.129.0
+uvicorn>=0.29             # 0.41.0
+python-multipart>=0.0.9   # 0.0.33 (dashboard image/video upload)
+requests>=2.31            # 2.33.1

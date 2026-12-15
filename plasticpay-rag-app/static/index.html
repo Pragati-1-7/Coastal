@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlasticPay - Kachra Saathi</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">♻</span><div><b>PlasticPay</b><small data-i18n="tagline">Sell sorted waste, keep the nallah clean</small></div></div>
+  <select id="lang" aria-label="Language">
+    <option value="en">English</option>
+    <option value="hi">हिंदी</option>
+    <option value="mr">मराठी</option>
+  </select>
+</header>
+
+<nav>
+  <button class="tab active" data-tab="chat" data-i18n="tab_chat">Ask</button>
+  <button class="tab" data-tab="prices" data-i18n="tab_prices">Prices</button>
+  <button class="tab" data-tab="sell" data-i18n="tab_sell">Sell</button>
+</nav>
+
+<main>
+  <!-- CHAT -->
+  <section id="chat" class="panel active">
+    <div id="messages" aria-live="polite"></div>
+    <div id="suggestions"></div>
+    <form id="chatForm" autocomplete="off">
+      <button type="button" id="mic" title="Speak" aria-label="Speak">🎤</button>
+      <input id="msg" maxlength="800" data-i18n-ph="placeholder" placeholder="Ask about prices, sorting, pickup...">
+      <button id="send" type="submit" aria-label="Send">➤</button>
+    </form>
+    <div class="row-small"><button id="forget" class="link" data-i18n="forget">Delete my chat</button></div>
+  </section>
+
+  <!-- PRICES -->
+  <section id="prices" class="panel">
+    <p class="note" id="priceNote"></p>
+    <div id="priceList"></div>
+  </section>
+
+  <!-- SELL / CALCULATOR / PICKUP -->
+  <section id="sell" class="panel">
+    <h3 data-i18n="calc_title">How much will I earn?</h3>
+    <p class="note" data-i18n="calc_help">Enter approximate weight of each sorted bag.</p>
+    <div id="calcRows"></div>
+    <div class="total"><span data-i18n="you_get">You get</span> <b id="calcTotal">₹0</b>
+      <small id="calcMarket"></small></div>
+
+    <h3 data-i18n="pickup_title">Book doorstep pickup (5 kg or more)</h3>
+    <form id="pickupForm">
+      <input name="name" required maxlength="80" data-i18n-ph="ph_name" placeholder="Your name">
+      <input name="area" required maxlength="160" data-i18n-ph="ph_area" placeholder="Lane / area / landmark">
+      <input name="phone" maxlength="15" inputmode="tel" data-i18n-ph="ph_phone" placeholder="Mobile for UPI (optional)">
+      <select name="preferred_day">
+        <option>Tuesday</option><option>Saturday</option><option>Thursday (monsoon)</option>
+      </select>
+      <button type="submit" class="primary" data-i18n="book">Book pickup</button>
+    </form>
+    <div id="pickupResult" class="note"></div>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

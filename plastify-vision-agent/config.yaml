@@ -1,0 +1,72 @@
+# Plastify Vision Agent - configuration
+# Every camera is sampled only a few times per hour (default 2/hour) to keep
+# CPU, bandwidth, storage and VLM cost tiny.
+
+models:
+  yolo_weights: models/best.pt       # team-trained YOLO11s, classes: Glass, Metal, Plastic, Trash
+  yolo_conf: 0.25
+  yolo_imgsz: 960
+  ollama_host: http://localhost:11434
+  vlm_model: qwen3-vl:4b             # local Qwen VLM via Ollama
+  vlm_timeout_s: 300                 # CPU inference can be slow
+  vlm_max_side: 1024                 # downscale before sending to the VLM
+
+sampling:
+  interval_seconds: 1800             # 2 frames per hour
+  jitter_seconds: 60                 # spread cameras so they don't fire together
+  min_brightness: 35                 # night / dark frames are skipped (0-255)
+  min_sharpness: 15                  # Laplacian variance; lens fog / blur check
+
+decision:
+  # YOLO coverage = union of trash box area / frame area
+  coverage_overflow: 0.30
+  coverage_high: 0.12
+  count_overflow: 25
+  count_high: 8
+  escalate_after_consecutive: 3      # still overflowing after N samples -> escalate
+  renotify_cooldown_minutes: 180     # don't spam the same authority
+
+storage:
+  db_path: data/plastify.db
+  snapshots_dir: data/snapshots
+  keep_snapshots_days: 30
+  blur_faces: true                   # privacy: blur faces before saving
+
+notify:
+  channels: [console, outbox]        # also: email, webhook
+  outbox_dir: data/outbox
+  email:                             # credentials come from env vars, never from this file
+    smtp_host_env: PLASTIFY_SMTP_HOST
+    smtp_port_env: PLASTIFY_SMTP_PORT
+    smtp_user_env: PLASTIFY_SMTP_USER
+    smtp_pass_env: PLASTIFY_SMTP_PASS
+  webhook_url_env: PLASTIFY_WEBHOOK_URL
+
+# Who is responsible for each boom. Escalation contact is used after repeated overflow.
+authorities:
+  BMC_HEAST_SWM:
+    name: "BMC H-East Ward - Solid Waste Management"
+    email: swm.heast@example.gov.in
+    phone: "+91-00000-00000"
+    escalation_email: ae.swm.heast@example.gov.in
+  BMC_KWEST_SWM:
+    name: "BMC K-West Ward - Solid Waste Management"
+    email: swm.kwest@example.gov.in
+    phone: "+91-00000-00000"
+    escalation_email: ae.swm.kwest@example.gov.in
+
+cameras:
+  - id: CAM-MITHI-01
+    name: "Mithi river boom, Kurla (BKC side)"
+    source: samples/commons          # file, folder of images (random frame per sample), RTSP/HTTP URL or webcam index
+    lat: 19.0670
+    lon: 72.8740
+    ward: H-East
+    authority: BMC_HEAST_SWM
+  - id: CAM-IRLA-02
+    name: "Irla nallah boom, Vile Parle"
+    source: samples/commons
+    lat: 19.1050
+    lon: 72.8390
+    ward: K-West
+    authority: BMC_KWEST_SWM
