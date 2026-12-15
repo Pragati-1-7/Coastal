@@ -4,3 +4,6 @@
 *.pt binary
 *.onnx binary
 *.jpg binary
+*.bat text eol=crlf
+*.JPG binary
+*.pptx binary

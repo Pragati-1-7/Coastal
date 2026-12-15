@@ -10,12 +10,13 @@ plasticpay-rag-app/data/*
 */evals/report.json
 */evals/photo_report.json
 
-# Team-only files (photos of people, slide deck) - not published
-DSC*.JPG
-*.pptx
+# duplicate of plastify-vision-agent/models/best.pt
 /best.pt
 
 # Local tooling
 .claude/
 .env
 *.log
+
+# team photos (kept local only)
+DSC*.JPG

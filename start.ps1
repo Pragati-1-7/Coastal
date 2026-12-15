@@ -21,6 +21,11 @@ Write-Host "Plastify control room : http://localhost:8100" -ForegroundColor Gree
 Write-Host ""
 Write-Host "Sample all cameras once :  cd plastify-vision-agent; .\.venv\Scripts\python main.py once"
 Write-Host "Run the camera scheduler:  cd plastify-vision-agent; .\.venv\Scripts\python main.py run"
-Start-Sleep 4
-Start-Process "http://localhost:8000"
-Start-Process "http://localhost:8100"
+foreach ($url in @("http://localhost:8000", "http://localhost:8100")) {
+    Write-Host "Waiting for $url ..." -NoNewline
+    for ($i = 0; $i -lt 90; $i++) {
+        try { Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep 1 }
+    }
+    Write-Host " ready"
+    Start-Process $url
+}
