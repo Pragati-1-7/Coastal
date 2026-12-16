@@ -10,7 +10,7 @@ from collections import Counter
 import chromadb
 import ollama
 
-from .config import CHROMA_DIR, COLLECTION, EMBED_MODEL, OLLAMA_HOST, TOP_K
+from .config import CHROMA_DIR, COLLECTION, EMBED_MODEL, EMBED_TIMEOUT, OLLAMA_HOST, TOP_K
 
 _TOK = re.compile(r"[a-z0-9ऀ-ॿ]+")
 QUERY_INSTRUCT = "Instruct: Given a question from a waste seller in Mumbai, retrieve passages that answer it\nQuery: "
@@ -20,8 +20,8 @@ def tokenize(text: str) -> list[str]:
     return _TOK.findall(text.lower())
 
 
-def embed(texts: list[str]) -> list[list[float]]:
-    client = ollama.Client(host=OLLAMA_HOST, timeout=120)
+def embed(texts: list[str], timeout: float | None = None) -> list[list[float]]:
+    client = ollama.Client(host=OLLAMA_HOST, timeout=timeout or EMBED_TIMEOUT)
     return client.embed(model=EMBED_MODEL, input=texts)["embeddings"]
 
 

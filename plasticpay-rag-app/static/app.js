@@ -5,7 +5,7 @@ const I18N = {
         placeholder: "Ask about prices, sorting, pickup...", forget: "Delete my chat", calc_title: "How much will I earn?",
         calc_help: "Enter approximate weight of each sorted bag.", you_get: "You get", pickup_title: "Book doorstep pickup (5 kg or more)",
         ph_name: "Your name", ph_area: "Lane / area / landmark", ph_phone: "Mobile for UPI (optional)", book: "Book pickup",
-        per: "per", bonus: "brand bonus", market: "Kabadiwala pays", buyers: "Who buys it", prep: "How to prepare",
+        per: "per", bonus: "brand bonus", incl: "incl.", market: "Kabadiwala pays", buyers: "Who buys it", prep: "How to prepare",
         sources: "Sources", listen: "🔊 Listen", helpful: "👍", not_helpful: "👎", thinking: "Thinking...",
         welcome: "Namaste! I am Kachra Saathi. Ask me how to sort waste, today's prices, or how much you can earn.",
         market_cmp: (l, h) => `Kabadiwala would pay about ₹${l} – ₹${h}`, booked: (r, t) => `Booked! Reference ${r}. Estimated ₹${t}.`,
@@ -14,7 +14,7 @@ const I18N = {
         placeholder: "दाम, छँटाई, पिकअप के बारे में पूछें...", forget: "मेरी चैट मिटाएँ", calc_title: "मुझे कितने पैसे मिलेंगे?",
         calc_help: "हर थैली का अंदाज़न वज़न लिखें।", you_get: "आपको मिलेंगे", pickup_title: "घर से पिकअप बुक करें (5 किलो या ज़्यादा)",
         ph_name: "आपका नाम", ph_area: "गली / इलाका / पहचान", ph_phone: "UPI के लिए मोबाइल (वैकल्पिक)", book: "पिकअप बुक करें",
-        per: "प्रति", bonus: "कंपनी बोनस", market: "कबाड़ीवाला देता है", buyers: "कौन खरीदता है", prep: "कैसे तैयार करें",
+        per: "प्रति", bonus: "कंपनी बोनस", incl: "शामिल:", market: "कबाड़ीवाला देता है", buyers: "कौन खरीदता है", prep: "कैसे तैयार करें",
         sources: "स्रोत", listen: "🔊 सुनें", helpful: "👍", not_helpful: "👎", thinking: "सोच रहा हूँ...",
         welcome: "नमस्ते! मैं कचरा साथी हूँ। कचरा कैसे छाँटें, आज के दाम, या आप कितना कमा सकते हैं – मुझसे पूछिए।",
         market_cmp: (l, h) => `कबाड़ीवाला लगभग ₹${l} – ₹${h} देगा`, booked: (r, t) => `बुक हो गया! नंबर ${r}. अंदाज़न ₹${t}.`,
@@ -23,7 +23,7 @@ const I18N = {
         placeholder: "दर, वर्गीकरण, पिकअपबद्दल विचारा...", forget: "माझी चॅट हटवा", calc_title: "मला किती पैसे मिळतील?",
         calc_help: "प्रत्येक पिशवीचे अंदाजे वजन लिहा.", you_get: "तुम्हाला मिळतील", pickup_title: "घरून पिकअप बुक करा (5 किलो किंवा जास्त)",
         ph_name: "तुमचे नाव", ph_area: "गल्ली / परिसर / खूण", ph_phone: "UPI साठी मोबाईल (ऐच्छिक)", book: "पिकअप बुक करा",
-        per: "प्रति", bonus: "कंपनी बोनस", market: "भंगारवाला देतो", buyers: "कोण विकत घेतो", prep: "कसे तयार करावे",
+        per: "प्रति", bonus: "कंपनी बोनस", incl: "समाविष्ट:", market: "भंगारवाला देतो", buyers: "कोण विकत घेतो", prep: "कसे तयार करावे",
         sources: "स्रोत", listen: "🔊 ऐका", helpful: "👍", not_helpful: "👎", thinking: "विचार करत आहे...",
         welcome: "नमस्कार! मी कचरा साथी. कचरा कसा वेगळा करायचा, आजचे दर, किंवा तुम्ही किती कमवू शकता – मला विचारा.",
         market_cmp: (l, h) => `भंगारवाला सुमारे ₹${l} – ₹${h} देईल`, booked: (r, t) => `बुक झाले! क्रमांक ${r}. अंदाजे ₹${t}.`,
@@ -165,7 +165,7 @@ function renderPrices() {
     const unit = c.unit === "kg" ? (lang === "en" ? "kg" : "किलो") : (lang === "en" ? "litre" : "लीटर");
     return `<div class="pcard"><h4>${esc(c.names[lang])}</h4>
       <span class="rate">₹${c.plasticpay_rate + c.brand_bonus}</span> / ${unit}
-      ${c.brand_bonus ? `<span class="bonus">+₹${c.brand_bonus} ${t("bonus")}</span>` : ""}
+      ${c.brand_bonus ? `<span class="bonus">${t("incl")} ₹${c.brand_bonus} ${t("bonus")}</span>` : ""}
       <div class="note">${t("market")}: ₹${c.market_min}–${c.market_max} / ${unit}</div>
       <details><summary>${t("buyers")} · ${t("prep")}</summary><p>${esc(c.buyers.join("; "))}</p><p>${esc(c.prep)}</p></details></div>`;
   }).join("");

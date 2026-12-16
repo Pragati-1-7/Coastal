@@ -43,7 +43,29 @@ CREATE TABLE IF NOT EXISTS notifications (
     ok INTEGER NOT NULL,
     detail TEXT
 );
+CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    camera_id TEXT NOT NULL,
+    incident_id INTEGER,
+    observation_id INTEGER,
+    party TEXT NOT NULL,               -- who must act: swm, storm_water_drains, pollution_board ...
+    kind TEXT NOT NULL,
+    priority TEXT NOT NULL,            -- P1 (now) | P2 (today) | P3 (this week)
+    title TEXT NOT NULL,
+    instructions TEXT,
+    evidence TEXT,
+    snapshot TEXT,
+    status TEXT NOT NULL DEFAULT 'OPEN', -- OPEN | ACK | DONE | DISMISSED
+    created_ts TEXT NOT NULL,
+    updated_ts TEXT NOT NULL,
+    last_seen_ts TEXT NOT NULL,
+    seen_count INTEGER NOT NULL DEFAULT 1,
+    note TEXT,
+    payload TEXT                       -- verify tasks: the job to forward once a person confirms
+);
+CREATE INDEX IF NOT EXISTS idx_tasks_party ON tasks(party, status);
 """
+TASK_ACTIVE = ("OPEN", "ACK")
 
 
 def now_iso() -> str:
@@ -56,6 +78,9 @@ class Store:
         self.db_path = db_path
         with self.conn() as c:
             c.executescript(SCHEMA)
+            cols = {r[1] for r in c.execute("PRAGMA table_info(tasks)")}
+            if "payload" not in cols:  # databases created before verify-first routing
+                c.execute("ALTER TABLE tasks ADD COLUMN payload TEXT")
 
     @contextmanager
     def conn(self):
@@ -121,6 +146,57 @@ class Store:
     def list_notifications(self, limit: int = 100) -> list[dict]:
         with self.conn() as c:
             return [dict(r) for r in c.execute("SELECT * FROM notifications ORDER BY id DESC LIMIT ?", (limit,))]
+
+    # tasks (per responsible party) --------------------------------------
+    def open_task(self, camera_id: str, party: str, kind: str) -> dict | None:
+        with self.conn() as c:
+            r = c.execute("SELECT * FROM tasks WHERE camera_id=? AND party=? AND kind=? AND status IN ('OPEN','ACK') "
+                          "ORDER BY id DESC LIMIT 1", (camera_id, party, kind)).fetchone()
+        return dict(r) if r else None
+
+    def create_task(self, **t) -> int:
+        ts = now_iso()
+        with self.conn() as c:
+            return c.execute(
+                "INSERT INTO tasks(camera_id, incident_id, observation_id, party, kind, priority, title, instructions,"
+                " evidence, snapshot, created_ts, updated_ts, last_seen_ts, payload) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (t["camera_id"], t.get("incident_id"), t.get("observation_id"), t["party"], t["kind"], t["priority"],
+                 t["title"], t.get("instructions"), t.get("evidence"), t.get("snapshot"), ts, ts, ts,
+                 json.dumps(t["payload"]) if t.get("payload") else None)).lastrowid
+
+    def touch_task(self, task_id: int, **fields):
+        """Same problem seen again: bump the counter and refresh evidence/snapshot."""
+        sets = ", ".join(f"{k}=?" for k in fields)
+        with self.conn() as c:
+            c.execute(f"UPDATE tasks SET seen_count=seen_count+1, last_seen_ts=?{', ' + sets if sets else ''} WHERE id=?",
+                      (now_iso(), *fields.values(), task_id))
+
+    def get_task(self, task_id: int) -> dict | None:
+        with self.conn() as c:
+            r = c.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
+        return dict(r) if r else None
+
+    def set_task_status(self, task_id: int, status: str, note: str | None = None) -> bool:
+        with self.conn() as c:
+            cur = c.execute("UPDATE tasks SET status=?, updated_ts=?, note=COALESCE(?, note) WHERE id=?",
+                            (status, now_iso(), note, task_id))
+            return cur.rowcount > 0
+
+    def close_tasks(self, camera_id: str, kinds: set[str], note: str) -> int:
+        q = ",".join("?" * len(kinds))
+        with self.conn() as c:
+            return c.execute(f"UPDATE tasks SET status='DONE', updated_ts=?, note=? WHERE camera_id=? AND kind IN ({q}) "
+                             "AND status IN ('OPEN','ACK')", (now_iso(), note, camera_id, *kinds)).rowcount
+
+    def list_tasks(self, party: str | None = None, active_only: bool = False, limit: int = 200) -> list[dict]:
+        sql, args = "SELECT * FROM tasks WHERE 1=1", []
+        if party:
+            sql += " AND party=?"; args.append(party)
+        if active_only:
+            sql += " AND status IN ('OPEN','ACK')"
+        sql += " ORDER BY CASE WHEN status IN ('OPEN','ACK') THEN 0 ELSE 1 END, priority, id DESC LIMIT ?"
+        with self.conn() as c:
+            return [dict(r) for r in c.execute(sql, (*args, limit))]
 
     # housekeeping -----------------------------------------------------
     def purge_old_snapshots(self, snapshots_dir: Path, days: int) -> int:

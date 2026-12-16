@@ -55,6 +55,41 @@ authorities:
     phone: "+91-00000-00000"
     escalation_email: ae.swm.kwest@example.gov.in
 
+routing:
+  verify_hazards: true               # medical waste / dead animal / fire go to the control room to confirm first
+
+# Responsible parties. The agent's `route` step sends each one only the work it can act on,
+# and the dashboard shows each party its own panel. Contacts are per ward, with a default.
+parties:
+  control_room:
+    name: "Plastify control room"
+    role: "Checks frames the AI is unsure about"
+    contacts: {default: control.room@example.org}
+  swm:
+    name: "Solid Waste Management - boom crew"
+    role: "Clears floating waste at the boom"
+    contacts: {H-East: swm.heast@example.gov.in, K-West: swm.kwest@example.gov.in}
+  storm_water_drains:
+    name: "Storm Water Drains dept"
+    role: "Unblocks channels, desilting, flood risk"
+    contacts: {default: swd.mumbai@example.gov.in}
+  pollution_board:
+    name: "Pollution Control Board"
+    role: "Oil, foam, chemical or coloured water"
+    contacts: {default: water.mpcb@example.gov.in}
+  health:
+    name: "Public Health & Pest Control"
+    role: "Medical waste, dead animals, sewage overflow"
+    contacts: {H-East: health.heast@example.gov.in, K-West: health.kwest@example.gov.in}
+  ward_office:
+    name: "Ward office - enforcement"
+    role: "Dumping on banks, garbage burning"
+    contacts: {H-East: ac.heast@example.gov.in, K-West: ac.kwest@example.gov.in}
+  recycling_partners:
+    name: "PlasticPay collectors"
+    role: "Collection drives in lanes upstream"
+    contacts: {default: ops@plasticpay.example.org}
+
 cameras:
   - id: CAM-MITHI-01
     name: "Mithi river boom, Kurla (BKC side)"

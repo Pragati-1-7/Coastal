@@ -19,12 +19,12 @@ from typing import Iterator
 
 import ollama
 
-from . import db
-from .config import (CHAT_MODEL, CHUNK_LIMIT, FALLBACK_CHAT_MODEL, HISTORY_TURNS, LLM_TIMEOUT, MAX_ANSWER_TOKENS, NUM_CTX, OLLAMA_HOST,
+from . import cloud, db
+from .config import (LLM_MODE, CHAT_MODEL, CHUNK_LIMIT, FALLBACK_CHAT_MODEL, HISTORY_TURNS, LLM_TIMEOUT, MAX_ANSWER_TOKENS, NUM_CTX, OLLAMA_HOST,
                      SUMMARIZE_AFTER)
 from .guardrails import (RateLimiter, clean_output, is_hazard_topic, is_injection, redact_pii, too_long,
                          ungrounded_amounts)
-from .lang import LANG_NAMES, detect_language, msg
+from .lang import LANG_NAMES, detect_language, msg, small_talk
 from .prices import estimate, parse_quantities
 from .retriever import Retriever
 
@@ -89,7 +89,7 @@ def _qwen_prompt(messages: list[dict]) -> str:
     return out + "<|im_start|>assistant\n<think>\n\n</think>\n\n"
 
 
-def _chat(messages: list[dict], stream: bool = False, options: dict | None = None, keep_alive="30m", **_):
+def _local_chat(messages: list[dict], stream: bool = False, options: dict | None = None, keep_alive="30m", **_):
     """Returns ollama-chat-shaped results ({'message': {'content': ...}}) for both modes."""
     model = active_model()
     opts = {**(options or {}), "stop": ["<|im_end|>", "<|im_start|>"]}
@@ -100,6 +100,40 @@ def _chat(messages: list[dict], stream: bool = False, options: dict | None = Non
             return ({"message": {"content": c["response"]}} for c in res)
         return {"message": {"content": res["response"]}}
     return _client().chat(model=model, messages=messages, stream=stream, options=options, keep_alive=keep_alive)
+
+
+_engine = {"last": ""}
+
+
+def _use_cloud() -> bool:
+    return LLM_MODE != "local" and cloud.pool().available
+
+
+def _cloud_then_local(messages, options, keep_alive):
+    try:
+        for piece in cloud.pool().stream(messages, options or {}):
+            _engine["last"] = cloud.pool().last_used
+            yield {"message": {"content": piece}}
+        return
+    except cloud.AllKeysFailed as e:
+        print(f"[rag] cloud keys unavailable, using local model: {e}")
+    _engine["last"] = f"local:{active_model()}"
+    yield from _local_chat(messages, stream=True, options=options, keep_alive=keep_alive)
+
+
+def _chat(messages: list[dict], stream: bool = False, options: dict | None = None, keep_alive="30m", **_):
+    """Cloud key pool first (fast), local Ollama model as the always-available fallback."""
+    if _use_cloud():
+        if stream:
+            return _cloud_then_local(messages, options, keep_alive)
+        try:
+            text = cloud.pool().complete(messages, options or {})
+            _engine["last"] = cloud.pool().last_used
+            return {"message": {"content": text}}
+        except cloud.AllKeysFailed as e:
+            print(f"[rag] cloud keys unavailable, using local model: {e}")
+    _engine["last"] = f"local:{active_model()}"
+    return _local_chat(messages, stream=stream, options=options, keep_alive=keep_alive)
 
 
 @dataclass
@@ -136,6 +170,12 @@ def prepare(session_id: str | None, text: str, ui_lang: str | None, ip: str) -> 
         return t
 
     db.set_language(sid, lang)
+    kind = small_talk(text)
+    if kind:  # greetings/thanks: instant canned reply, no retrieval or model call
+        t.blocked = msg(kind, lang)
+        db.add_message(sid, "user", redacted, {"lang": lang})
+        db.add_message(sid, "assistant", t.blocked, {"small_talk": kind})
+        return t
     t.hazard = is_hazard_topic(text)
 
     # memory ------------------------------------------------------------
@@ -237,7 +277,7 @@ def stream(t: Turn) -> Iterator[dict]:
     mid = db.add_message(t.session_id, "assistant", answer,
                          {"sources": [s["source"] for s in t.sources], "ungrounded": bad})
     threading.Thread(target=maybe_summarize, args=(t.session_id,), daemon=True).start()
-    yield {"type": "done", "message_id": mid, "warning": warning}
+    yield {"type": "done", "message_id": mid, "warning": warning, "engine": _engine["last"]}
 
 
 def maybe_summarize(session_id: str):

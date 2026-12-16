@@ -19,6 +19,10 @@ CHAT_MODEL = _env("CHAT_MODEL", "qwen3-vl:4b")
 # Used only while CHAT_MODEL is not installed (e.g. still downloading). Empty = no fallback.
 FALLBACK_CHAT_MODEL = _env("FALLBACK_CHAT_MODEL", "llama3.2:3b")
 EMBED_MODEL = _env("EMBED_MODEL", "qwen3-embedding:0.6b")
+# auto = use cloud API keys from .env when present (fast), else local; local = never call the cloud
+LLM_MODE = _env("LLM_MODE", "auto")
+# If the embedder is busy (e.g. the vision agent is using Ollama), fall back to keyword search quickly
+EMBED_TIMEOUT = _env("EMBED_TIMEOUT", 8.0)
 
 KNOWLEDGE_DIR = ROOT / "knowledge"
 PRICES_FILE = ROOT / "data" / "prices.json"

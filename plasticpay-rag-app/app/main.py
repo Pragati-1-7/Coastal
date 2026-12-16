@@ -24,6 +24,16 @@ def startup():
     db.init()
     db.purge_old()
 
+    def warm():  # load the embedder (and the local model if no cloud keys) so the first question is fast
+        try:
+            rag.retriever().search("warm up")
+            if not rag._use_cloud():
+                rag._chat(messages=[{"role": "user", "content": "hi"}], options={"num_predict": 1})
+        except Exception as e:
+            print(f"[startup] warm-up skipped: {e}")
+    import threading
+    threading.Thread(target=warm, daemon=True).start()
+
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
@@ -153,4 +163,5 @@ def health():
         names = [f"ollama unreachable: {e}"]
     return {"chat_model": CHAT_MODEL, "active_model": rag.active_model(), "chat_model_ready": any(n.startswith(CHAT_MODEL) for n in names),
             "embed_model_ready": any(n.startswith(EMBED_MODEL) for n in names),
-            "kb_chunks": len(rag.retriever().docs)}
+            "kb_chunks": len(rag.retriever().docs), "llm_mode": "cloud+local" if rag._use_cloud() else "local",
+            "cloud": rag.cloud.pool().status()}

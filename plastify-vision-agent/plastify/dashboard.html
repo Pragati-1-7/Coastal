@@ -1,0 +1,158 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Plastify Control Room</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;background:#f4f6f8;color:#1b2631}
+header{background:#0d3b2e;color:#fff;padding:14px 24px;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+header h1{margin:0;font-size:22px}header .muted{color:#b2dfdb}
+nav{display:flex;gap:4px;padding:0 16px;background:#fff;box-shadow:0 1px 3px #0002;overflow-x:auto;position:sticky;top:0;z-index:5}
+nav button{background:none;color:#37474f;border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px 12px;font-size:14px;white-space:nowrap;cursor:pointer}
+nav button.on{border-color:#1b5e20;color:#1b5e20;font-weight:600}
+.cnt{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:#eceff1;color:#37474f;font-size:12px;margin-left:4px}
+.cnt.hot{background:#c62828;color:#fff}
+main{padding:20px 24px;max-width:1400px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.card{background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 3px #0002}
+.card img{width:100%;border-radius:6px;margin-top:8px}
+.b{color:#fff;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:20px}
+.tile{background:#fff;border-radius:10px;padding:12px;box-shadow:0 1px 3px #0002;cursor:pointer;border-left:5px solid #90a4ae}
+.tile.hot{border-left-color:#c62828}.tile.warm{border-left-color:#ef6c00}.tile.ok{border-left-color:#2e7d32}
+.tile b{font-size:26px;display:block}.tile small{color:#607d8b}
+.task{display:grid;grid-template-columns:200px 1fr;gap:14px;background:#fff;border-radius:10px;padding:12px;box-shadow:0 1px 3px #0002;margin-bottom:12px;border-left:5px solid #90a4ae}
+.task.P1{border-left-color:#c62828}.task.P2{border-left-color:#ef6c00}.task.P3{border-left-color:#f9a825}
+.task.done{opacity:.55;border-left-color:#2e7d32}.task img{width:100%;border-radius:6px}
+.task h3{margin:0 0 6px;font-size:16px}.task p{margin:6px 0}.ev{font-size:12px;color:#607d8b}
+.acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+button.act{background:#1b5e20;color:#fff;border:0;border-radius:7px;padding:7px 12px;font-size:13px;cursor:pointer}
+button.act.sec{background:#eceff1;color:#37474f}
+.pri{font-weight:700}.P1t{color:#c62828}.P2t{color:#ef6c00}.P3t{color:#b28704}
+table{width:100%;background:#fff;border-collapse:collapse;margin-top:12px;border-radius:10px;overflow:hidden}
+td,th{padding:8px;border-bottom:1px solid #eee;text-align:left;vertical-align:top;font-size:14px}
+pre{white-space:pre-wrap;font-size:12px;max-width:600px}
+#up{display:flex;flex-wrap:wrap;gap:10px;align-items:center}#up select,#up input{font-size:15px;padding:6px}
+#drop{border:2px dashed #90a4ae;border-radius:10px;padding:18px;text-align:center;flex-basis:100%;cursor:pointer;background:#fafcfd}
+#drop.over{background:#e3f2fd;border-color:#1e88e5}#preview{max-height:180px;border-radius:6px;display:none;margin-top:8px}
+#go{background:#1b5e20;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:15px;cursor:pointer}
+#go:disabled{opacity:.5}.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:12px}
+.muted{color:#607d8b;font-size:13px}.chip{display:inline-block;background:#fff3e0;color:#e65100;border-radius:10px;padding:1px 8px;font-size:12px;margin:2px 4px 0 0}
+.chip.ptag{background:#e8f5e9;color:#1b5e20}
+h2{margin:22px 0 10px}.empty{padding:30px;text-align:center;color:#78909c;background:#fff;border-radius:10px}
+@media(max-width:700px){.task{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>Plastify Control Room</h1><span class="muted">Boom cameras sampled %PER_HOUR%x per hour &middot; YOLO + Qwen3-VL agent routes each finding to the party that must act</span></header>
+<nav id="tabs"></nav>
+<main>
+<section id="p-overview">
+  <h2 style="margin-top:0">Who needs to act</h2><div class="tiles" id="tiles"></div>
+  <div class="card"><h2 style="margin-top:0">Analyse an image or video</h2>
+  <form id="up">
+    <label>Camera / boom <select name="camera_id">%OPTIONS%</select></label>
+    <label><input type="checkbox" name="use_vlm" checked> Use Qwen VLM</label>
+    <label>Video frames to sample <input type="number" name="frames" min="1" max="10" value="3" style="width:60px"></label>
+    <div id="drop">Drop an image or video here, or click to choose (max %MAX_MB% MB)
+      <input type="file" name="file" id="file" accept="%ACCEPT%" hidden><div id="fname" class="muted"></div>
+      <img id="preview"></div>
+    <button id="go" type="submit" disabled>Analyse</button><span id="st" class="muted"></span>
+  </form>
+  <div id="results" class="res"></div></div>
+  <h2>Live booms</h2><div class="grid" id="booms"></div>
+  <h2>Incidents</h2><table id="incidents"></table>
+</section>
+<section id="p-party" hidden><h2 id="ptitle" style="margin-top:0"></h2><p class="muted" id="prole"></p>
+  <label class="muted"><input type="checkbox" id="showdone"> show finished tasks</label>
+  <div id="tasklist" style="margin-top:12px"></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s), COLORS=%COLORS%;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const badge=s=>`<span class="b" style="background:${COLORS[s]||'#555'}">${esc(s||'-')}</span>`;
+const ago=ts=>{if(!ts)return'';const m=Math.round((Date.now()-Date.parse(ts))/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
+let parties=[], tab=location.hash.slice(1)||'overview';
+// redraw only when content changed, so auto-refresh never swallows a click
+const put=(sel,h)=>{const e=$(sel); if(e.__h!==h){e.__h=h; e.innerHTML=h; return true} return false};
+
+async function j(u,o){const r=await fetch(u,o);if(!r.ok)throw new Error(r.status);return r.json()}
+
+function drawTabs(){
+  const tabsChanged=put('#tabs',`<button data-t="overview" class="${tab==='overview'?'on':''}">Overview</button>`+
+    parties.map(p=>{const n=p.open+p.ack;return `<button data-t="${p.id}" class="${tab===p.id?'on':''}">${esc(p.name)}<span class="cnt ${p.p1?'hot':''}">${n}</span></button>`}).join(''));
+  if(tabsChanged) $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;location.hash=tab;show()});
+  const tilesChanged=put('#tiles',parties.map(p=>{const n=p.open+p.ack;const cls=p.p1?'hot':n?'warm':'ok';
+    return `<div class="tile ${cls}" data-t="${p.id}"><small>${esc(p.name)}</small><b>${n}</b><small>${p.p1?p.p1+' urgent &middot; ':''}${p.open} new, ${p.ack} in progress<br>${esc(p.role)}</small></div>`}).join(''));
+  if(tilesChanged) $('#tiles').querySelectorAll('.tile').forEach(t=>t.onclick=()=>{tab=t.dataset.t;location.hash=tab;show()});
+}
+
+async function loadOverview(){
+  const [b,inc]=await Promise.all([j('/api/booms'),j('/api/incidents')]);
+  put('#booms',b.map(c=>`<div class="card"><h3 style="margin:0 0 6px">${esc(c.name)}</h3>${c.status?badge(c.status):'<span class="muted">No samples yet</span>'}
+    <small class="muted"> ${ago(c.ts)} via ${esc(c.source||'')}${c.needs_review?' &middot; needs review':''}</small>
+    ${c.snapshot?`<a href="/snap/${c.snapshot}" target="_blank"><img src="/snap/${c.snapshot}"></a>`:''}
+    <div>${c.fill_percent!=null?`<span class="chip ptag">~${c.fill_percent}% covered</span>`:''}${c.water_condition&&c.water_condition!=='not_visible'?`<span class="chip ptag">water: ${esc(c.water_condition.replace('_',' '))}</span>`:''}${(c.hazards||[]).map(h=>`<span class="chip">${esc(h.replaceAll('_',' '))}</span>`).join('')}</div>
+    <p>${esc(c.description)}</p></div>`).join(''));
+  const names=Object.fromEntries(b.map(c=>[c.id,c.name]));
+  put('#incidents','<tr><th>ID</th><th>Boom</th><th>Status</th><th>Opened (UTC)</th><th>Closed</th><th></th></tr>'+
+    (inc.map(i=>`<tr><td>#${i.id}</td><td>${esc(names[i.camera_id]||i.camera_id)}</td><td>${badge(i.status)}</td><td>${esc(i.opened_ts)}</td><td>${esc(i.closed_ts||'')}</td>
+    <td><details><summary>report</summary><pre>${esc(i.report||'')}</pre></details></td></tr>`).join('')||'<tr><td colspan="6" class="muted">No incidents</td></tr>'));
+}
+
+async function loadParty(){
+  const p=parties.find(x=>x.id===tab); if(!p){tab='overview';return show();}
+  $('#ptitle').textContent=p.name; $('#prole').textContent=p.role;
+  const rows=await j(`/api/tasks?party=${encodeURIComponent(tab)}&active=${!$('#showdone').checked}`);
+  const listChanged=put('#tasklist',rows.length?rows.map(t=>{const fin=t.status==='DONE'||t.status==='DISMISSED';
+    return `<div class="task ${fin?'done':t.priority}">
+    <div>${t.snapshot?`<a href="/snap/${t.snapshot}" target="_blank"><img src="/snap/${t.snapshot}"></a>`:''}</div>
+    <div><h3><span class="pri ${t.priority}t">${t.priority}</span> ${esc(t.title)}</h3>
+      <span class="b" style="background:${t.status==='OPEN'?'#ef6c00':t.status==='ACK'?'#1565c0':'#2e7d32'}">${t.status==='ACK'?'IN PROGRESS':t.status}</span>
+      <small class="muted"> task #${t.id} &middot; opened ${ago(t.created_ts)} &middot; seen ${t.seen_count}x, last ${ago(t.last_seen_ts)}${t.incident_id?` &middot; incident #${t.incident_id}`:''}</small>
+      <p>${esc(t.instructions)}</p><div class="ev">Evidence: ${esc(t.evidence)}</div>
+      ${t.note?`<div class="ev">Note: ${esc(t.note)}</div>`:''}
+      <div class="acts">${fin?`<button class="act sec" data-id="${t.id}" data-s="OPEN">Reopen</button>`:
+        (t.payload?`<button class="act" data-id="${t.id}" data-f="1">Confirm &amp; send</button>`:'')+
+        (t.status==='OPEN'&&!t.payload?`<button class="act" data-id="${t.id}" data-s="ACK">Acknowledge</button>`:'')+
+        `<button class="act" data-id="${t.id}" data-s="DONE">Mark done</button><button class="act sec" data-id="${t.id}" data-s="DISMISSED">${tab==='control_room'?'False alarm':'Dismiss'}</button>`}</div></div></div>`}).join('')
+    :'<div class="empty">Nothing to do right now.</div>');
+  if(listChanged) $('#tasklist').querySelectorAll('button.act').forEach(b=>b.onclick=async()=>{
+    if(b.dataset.f){await j(`/api/tasks/${b.dataset.id}/forward`,{method:'POST'});return refresh();}
+    let note=null; if(b.dataset.s!=='ACK'&&b.dataset.s!=='OPEN'){note=prompt('Optional note (what was done / why dismissed):')??null}
+    await j(`/api/tasks/${b.dataset.id}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({status:b.dataset.s,note})});
+    refresh();});
+}
+
+async function refresh(){
+  try{parties=await j('/api/parties');drawTabs(); if(tab==='overview') await loadOverview(); else await loadParty();}catch(e){console.error(e)}
+}
+function show(){ $('#p-overview').hidden=tab!=='overview'; $('#p-party').hidden=tab==='overview'; drawTabs(); refresh(); scrollTo(0,0);}
+$('#showdone').onchange=loadParty;
+window.onhashchange=()=>{tab=location.hash.slice(1)||'overview';show()};
+show(); setInterval(()=>{if(!document.hidden)refresh()},10000);
+
+// ---- upload
+const fileIn=$('#file'), drop=$('#drop');
+drop.onclick=()=>fileIn.click();
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');fileIn.files=e.dataTransfer.files;picked()};
+fileIn.onchange=picked;
+function picked(){const f=fileIn.files[0]; if(!f) return; $('#fname').textContent=f.name+' ('+(f.size/1048576).toFixed(1)+' MB)';
+  const p=$('#preview'); if(f.type.startsWith('image/')){p.src=URL.createObjectURL(f);p.style.display='inline'} else p.style.display='none';
+  $('#go').disabled=false;}
+$('#up').onsubmit=async e=>{e.preventDefault(); const fd=new FormData(e.target); fd.set('use_vlm',e.target.use_vlm.checked);
+  $('#go').disabled=true; $('#st').textContent='Uploading...'; $('#results').innerHTML='';
+  const r=await fetch('/api/analyze',{method:'POST',body:fd}); const jj=await r.json();
+  if(!r.ok){$('#st').textContent='Error: '+(jj.detail||r.status); $('#go').disabled=false; return;}
+  poll(jj.job_id);};
+async function poll(id){const t0=Date.now();
+  while(true){const jb=await j('/api/jobs/'+id); render(jb);
+    const secs=Math.round((Date.now()-t0)/1000);
+    $('#st').textContent=jb.status==='queued'?'Queued...':jb.status==='running'?`Analysing ${jb.results.length}/${jb.total??'?'} frames... ${secs}s`:
+      jb.status==='error'?'Error: '+jb.error:'Done in '+secs+'s.';
+    if(jb.status==='done'||jb.status==='error'){$('#go').disabled=false;refresh();break;}
+    await new Promise(r=>setTimeout(r,2000));}}
+function render(jb){$('#results').innerHTML=jb.results.map(r=>`<div class="card">
+  ${badge(r.status)} ${r.video_time_s!=null?`<small> at ${r.video_time_s} s</small>`:''} <small>action: <b>${esc(r.action||'none')}</b>${r.needs_review?' &middot; needs review':''} (${r.seconds}s)</small>
+  ${r.snapshot?`<a href="/snap/${r.snapshot}" target="_blank"><img src="/snap/${r.snapshot}"></a>`:''}
+  ${r.vlm?`<p>${esc(r.vlm.description)}</p>`:''}
+  ${(r.tasks||[]).length?`<div><b>Routed to:</b> ${(r.tasks||[]).map(t=>`<span class="chip ptag">${esc(t.party.replaceAll('_',' '))}: ${esc(t.kind.replaceAll('_',' '))}${t.new?'':' (already open)'}</span>`).join('')}</div>`:''}
+  <ul class="muted">${(r.reasons||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('');}
+</script></body></html>

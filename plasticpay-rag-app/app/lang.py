@@ -63,6 +63,22 @@ MESSAGES = {
         "mr": "सहाय्यक सध्या व्यस्त आहे. प्लास्टिकपे मार्गदर्शकात ही माहिती मिळाली:",
         "hinglish": "Assistant abhi busy hai. PlasticPay guide mein yeh mila:",
     },
+    "greeting": {
+        "en": "Hello! I'm Kachra Saathi. I can tell you what PlasticPay pays for your sorted waste, who buys it, "
+              "when collection is and how to stay safe. Try: \"How much for 5 kg PET bottles?\"",
+        "hi": "नमस्ते! मैं कचरा साथी हूँ। मैं बता सकता हूँ कि छँटे हुए कचरे के कितने पैसे मिलेंगे, कौन खरीदता है, "
+              "कलेक्शन कब है और सुरक्षित कैसे रहें। पूछिए: \"5 किलो बोतल के कितने पैसे?\"",
+        "mr": "नमस्कार! मी कचरा साथी. वेगळ्या केलेल्या कचऱ्याचे किती पैसे मिळतील, कोण विकत घेतो, "
+              "कलेक्शन कधी असते आणि सुरक्षित कसे राहावे हे मी सांगू शकतो. विचारा: \"5 किलो बाटल्यांचे किती पैसे?\"",
+        "hinglish": "Namaste! Main Kachra Saathi hoon. Kachra bechne ke daam, kaun kharidta hai, collection kab hai "
+                    "aur safety ke baare mein poochiye. Jaise: \"5 kg bottle ke kitne paise?\"",
+    },
+    "thanks": {
+        "en": "You're welcome! Keep sorting, and keep the nallah clean.",
+        "hi": "धन्यवाद! कचरा छाँटते रहिए और नाला साफ़ रखिए।",
+        "mr": "धन्यवाद! कचरा वेगळा करत रहा आणि नाला स्वच्छ ठेवा.",
+        "hinglish": "Shukriya! Kachra alag karte rahiye aur nallah saaf rakhiye.",
+    },
     "unverified": {
         "en": "Note: please confirm exact rates in the Prices tab; the final amount is what the collector weighs.",
         "hi": "ध्यान दें: सही दाम 'दाम' टैब में देखें; अंतिम रकम तौल के अनुसार होगी।",
@@ -70,6 +86,21 @@ MESSAGES = {
         "hinglish": "Note: sahi daam Prices tab mein dekhiye; final amount tol ke hisaab se hoga.",
     },
 }
+
+
+_GREET = re.compile(r"^(hi+|hello+|hey+|yo+|hii+|helo|namaste|namaskar|ram ram|salaam|good (morning|afternoon|evening)|"
+                    r"नमस्ते|नमस्कार|राम राम|हॅलो|हेलो)[\s!.,?]*(there|ji|bhai|dada|tai)?[\s!.,?]*$", re.I)
+_THANKS = re.compile(r"^(thanks?|thank you|thx|ok(ay)? thanks?|dhanyavad|shukriya|धन्यवाद|शुक्रिया|आभार)[\s!.,?]*(ji)?[\s!.,?]*$", re.I)
+
+
+def small_talk(text: str) -> str | None:
+    """'greeting' / 'thanks' for messages that need no retrieval, else None."""
+    t = (text or "").strip()
+    if _GREET.match(t):
+        return "greeting"
+    if _THANKS.match(t):
+        return "thanks"
+    return None
 
 
 def msg(key: str, lang: str) -> str:

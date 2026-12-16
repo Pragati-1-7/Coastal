@@ -181,6 +181,89 @@ def part_a():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+# ------------------------------------------------------------------ Part R
+def part_r():
+    print("\nPart R: routing findings to responsible parties + dashboard task API")
+    tmp = Path(tempfile.mkdtemp(prefix="plastify_eval_r_"))
+    try:
+        cfg = temp_config(tmp)
+        det, vlm = ScriptedDetector(), ScriptedVLM()
+        agent = PlastifyAgent(cfg, detector=det, vlm=vlm)
+        cam, cam2 = cfg["cameras"][0]["id"], cfg["cameras"][1]["id"]
+        frame = scene()
+        parties = lambda r: {t["party"]: t for t in r["tasks"]}
+
+        det.set(30, 0.35); vlm.set(status="OVERFLOWING", fill_percent=90, water_flow_blocked=True,
+                                   dominant_waste=["plastic bottles", "bags"])
+        r = agent.run(cam, frame); p = parties(r)
+        check("R1 overflow+blocked+plastic -> boom crew, drains dept, recyclers",
+              {"swm", "storm_water_drains", "recycling_partners"} <= set(p) and "pollution_board" not in p, sorted(p))
+        check("R1 boom crew and drains are P1", p["swm"]["priority"] == "P1" and p["storm_water_drains"]["priority"] == "P1")
+        sent = {json.loads(f.read_text(encoding="utf-8"))["to"] for f in (tmp / "outbox").glob("*.json")}
+        check("R1 each party notified at its own ward contact",
+              {"swm.heast@example.gov.in", "swd.mumbai@example.gov.in", "ops@plasticpay.example.org"} <= sent, sorted(sent))
+
+        n_before = len(agent.store.list_tasks())
+        r = agent.run(cam, frame)
+        t = agent.store.open_task(cam, "swm", "clear_boom")
+        check("R2 repeat sighting de-duplicated (no new tasks, seen 2x)",
+              len(agent.store.list_tasks()) == n_before and t["seen_count"] == 2 and not any(x["new"] for x in r["tasks"]))
+
+        det.set(1, 0.01); vlm.set(status="MODERATE", fill_percent=25, water_condition="oily_sheen",
+                                  hazards=["dead_animal"], dominant_waste=["leaves"])
+        r = agent.run(cam2, frame); p = parties(r)
+        check("R3 oily water -> pollution board; suspected carcass -> control room to verify first",
+              set(p) == {"pollution_board", "control_room"} and p["control_room"]["kind"] == "verify:sanitation", sorted(p))
+
+        vlm.set(status="LOW", fill_percent=5, hazards=["sharp_or_medical"], dumping_on_bank=True)
+        r = agent.run(cam2, frame); p = parties(r)
+        check("R4 suspected syringes -> P1 verify task (not straight to health); bank dumping -> ward office",
+              any(t["kind"] == "verify:biomedical" and t["priority"] == "P1" for t in r["tasks"]) and "health" not in p
+              and p.get("ward_office", {}).get("kind") == "dumping_hotspot", sorted(p))
+
+        det.set(24, 0.07); vlm.set(status="UNCLEAR", waterway_visible=False, boom_visible=False, confidence=0.0)
+        r = agent.run(cam2, frame); p = parties(r)
+        check("R5 wrong scene -> only a control-room review task", set(p) == {"control_room"}, sorted(p))
+
+        det.set(0, 0.0); vlm.set(status="EMPTY")
+        agent.run(cam, frame)
+        st = {(t["party"], t["kind"]): t["status"] for t in agent.store.list_tasks() if t["camera_id"] == cam}
+        check("R6 clean boom auto-closes crew/drains/recycler tasks",
+              st[("swm", "clear_boom")] == "DONE" and st[("storm_water_drains", "unblock_flow")] == "DONE", st)
+        st2 = {t["kind"]: t["status"] for t in agent.store.list_tasks() if t["camera_id"] == cam2}
+        check("R6 pollution/verification tasks stay open until a human closes them",
+              st2["pollution_check"] == "OPEN" and st2["verify:sanitation"] == "OPEN", st2)
+
+        from fastapi.testclient import TestClient
+        import plastify.dashboard as dash
+        dash.store, dash.cfg = agent.store, cfg
+        with TestClient(dash.app) as c:
+            ps = {x["id"]: x for x in c.get("/api/parties").json()}
+            check("R7 dashboard lists all 7 party panels with counts", len(ps) == 7 and ps["health"]["open"] == 0
+                  and ps["control_room"]["open"] == 3, {k: (v["open"], v["p1"]) for k, v in ps.items()})
+            vt = next(x for x in c.get("/api/tasks?party=control_room&active=true").json() if x["kind"] == "verify:biomedical")
+            fw = c.post(f"/api/tasks/{vt['id']}/forward")
+            ps = {x["id"]: x for x in c.get("/api/parties").json()}
+            check("R7b 'Confirm & send' forwards the job to Public Health as P1", fw.status_code == 200
+                  and ps["health"]["open"] == 1 and ps["health"]["p1"] == 1
+                  and c.post(f"/api/tasks/{vt['id']}/forward").status_code == 404, fw.text)
+            hs = c.get("/api/tasks?party=health&active=true").json()
+            check("R7 party panel only shows its own tasks", hs and all(x["party"] == "health" for x in hs))
+            tid = hs[0]["id"]
+            ok1 = c.post(f"/api/tasks/{tid}", json={"status": "ACK"}).status_code == 200
+            ok2 = c.post(f"/api/tasks/{tid}", json={"status": "DONE", "note": "removed by crew"}).status_code == 200
+            done = next(x for x in c.get("/api/tasks?party=health").json() if x["id"] == tid)
+            check("R8 acknowledge then mark done with a note", ok1 and ok2 and done["status"] == "DONE"
+                  and done["note"] == "removed by crew", done["status"])
+            check("R8 invalid status rejected, unknown party 404",
+                  c.post(f"/api/tasks/{tid}", json={"status": "DELETE"}).status_code == 400
+                  and c.get("/api/tasks?party=nobody").status_code == 404)
+            page = c.get("/").text
+            check("R9 control room page has party panels", "Who needs to act" in page and "/api/parties" in page)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 # ------------------------------------------------------------------ Part B
 def part_b():
     print("\nPart B: real YOLO + Qwen3-VL")
@@ -257,6 +340,7 @@ def main():
     args = ap.parse_args()
     t0 = time.time()
     part_a()
+    part_r()
     if not args.fast:
         part_b()
     passed = sum(r["ok"] for r in RESULTS)

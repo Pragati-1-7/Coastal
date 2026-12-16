@@ -158,8 +158,71 @@ def api():
         check("history saved for session", len(c.get(f"/api/history/{sid}").json()) == 2, "", g)
         c.delete(f"/api/session/{sid}")
         check("delete my chat erases history", c.get(f"/api/history/{sid}").json() == [], "", g)
+        hi = c.post("/api/chat", json={"message": "yo", "lang": "en"})
+        check("greeting gets an instant canned reply", "Kachra Saathi" in hi.text and "rupees" not in hi.text, hi.text[-200:], g)
         h = c.get("/api/health").json()
         check("health: Qwen chat + embedding models installed", h["chat_model_ready"] and h["embed_model_ready"], h, g)
+
+
+def cloud_failover():
+    """Fake provider APIs on localhost: key 1 rate-limited, key 2 revoked, key 3 works (OpenAI
+    format); a separate pool checks Anthropic streaming; a dead pool must fall back to local."""
+    print("\nCloud key pool")
+    g = "cloud"
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from app import cloud
+    hits = []
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["content-length"])))
+            auth = self.headers.get("authorization") or self.headers.get("x-api-key")
+            hits.append(auth)
+            if "k-429" in auth:
+                self.send_response(429); self.end_headers(); self.wfile.write(b'{"error":"rate"}'); return
+            if "k-401" in auth:
+                self.send_response(401); self.end_headers(); self.wfile.write(b'{"error":"bad key"}'); return
+            self.send_response(200); self.send_header("content-type", "text/event-stream"); self.end_headers()
+            if self.path.endswith("/messages"):
+                assert body.get("system") and all(m["role"] != "system" for m in body["messages"])
+                for w in ["Hello ", "from ", "Claude"]:
+                    self.wfile.write(f'data: {json.dumps({"type": "content_block_delta", "delta": {"type": "text_delta", "text": w}})}\n\n'.encode())
+                self.wfile.write(b'data: {"type":"message_stop"}\n\n')
+            else:
+                for w in ["Hello ", "from ", "key3"]:
+                    self.wfile.write(f'data: {json.dumps({"choices": [{"delta": {"content": w}}]})}\n\n'.encode())
+                self.wfile.write(b"data: [DONE]\n\n")
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_port}"
+    msgs = [{"role": "system", "content": "be brief"}, {"role": "user", "content": "hi"}]
+    try:
+        p = cloud.CloudPool()
+        p.slots = [cloud.Slot(1, "custom", "m", "k-429", base), cloud.Slot(2, "custom", "m", "k-401", base),
+                   cloud.Slot(3, "custom", "m", "k-ok3", base)]
+        out = p.complete(msgs, {})
+        check("rate-limited and revoked keys are skipped, key 3 answers", out == "Hello from key3", out, g)
+        st = {k["slot"]: k["state"] for k in p.status()["keys"]}
+        check("429 key cools down, 401 key disabled", st == {1: "cooling", 2: "disabled", 3: "ready"}, st, g)
+        n = len(hits); p.complete(msgs, {})
+        check("next call goes straight to the healthy key", hits[n:] == ["Bearer k-ok3"], hits[n:], g)
+        check("status never exposes full keys", all("k-ok3" not in k["key"] for k in p.status()["keys"]), p.status(), g)
+        a = cloud.CloudPool(); a.slots = [cloud.Slot(1, "anthropic", "m", "k-anthropic", base)]
+        out = a.complete(msgs, {})
+        check("Anthropic streaming format supported", out == "Hello from Claude", out, g)
+        dead = cloud.CloudPool(); dead.slots = [cloud.Slot(1, "custom", "m", "k-401", base)]
+        try:
+            dead.complete(msgs, {}); ok = False
+        except cloud.AllKeysFailed:
+            ok = True
+        check("all keys failing raises AllKeysFailed (caller uses local model)", ok, "", g)
+    finally:
+        srv.shutdown()
 
 
 # ------------------------------------------------------------------ live LLM
@@ -243,7 +306,7 @@ def main():
     ap.add_argument("--fast", action="store_true")
     args = ap.parse_args()
     t0 = time.time()
-    calculator(); language(); guardrails(); retrieval(); api()
+    calculator(); language(); guardrails(); retrieval(); cloud_failover(); api()
     if not args.fast:
         live()
     passed = sum(r["ok"] for r in RESULTS)

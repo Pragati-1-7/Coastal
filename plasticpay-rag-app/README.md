@@ -56,6 +56,19 @@ ollama pull qwen3-embedding:0.6b
 Open http://localhost:8000. To use the text-only model instead, run `ollama pull qwen3:4b`
 and set `$env:PP_CHAT_MODEL="qwen3:4b"`.
 
+## Fast answers with cloud API keys (for demos)
+The local model takes about 30 s per answer on a CPU laptop. To answer in 1-3 s, add cloud keys:
+
+1. Copy `.env.example` to `.env` (setup does this for you) and paste 3-4 keys. Groq, Gemini, OpenRouter,
+   OpenAI, Anthropic and any OpenAI-compatible API work, and you can mix providers.
+2. Restart the app. `GET /api/health` shows each key's state (`ready`, `cooling`, `disabled`) without revealing it.
+
+Keys are tried in order. A key that is rate-limited or out of credit rests for 60 s, a rejected key is
+switched off, and the next key answers. If every key fails, the local Qwen model answers instead, so the
+demo never goes silent. Only redacted text is sent: phone numbers, Aadhaar, UPI IDs etc. are replaced by
+placeholders before anything leaves the laptop. Set `PP_LLM_MODE=local` to never call the cloud.
+`.env` is git-ignored; never commit keys.
+
 ## Performance notes (16 GB laptop, CPU only)
 - `qwen3-vl:4b` is a *thinking* model and ignores `think=False`. The app therefore sends raw Qwen
   chat-template prompts with an empty `<think></think>` block, so it answers directly.

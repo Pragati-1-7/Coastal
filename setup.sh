@@ -27,6 +27,8 @@ for proj in plastify-vision-agent plasticpay-rag-app; do
   "$VPY" -m pip install -r "$ROOT/$proj/requirements.txt"
 done
 
+[ -f "$ROOT/plasticpay-rag-app/.env" ] || cp "$ROOT/plasticpay-rag-app/.env.example" "$ROOT/plasticpay-rag-app/.env"
+
 if [ "${1:-}" != "--skip-models" ]; then
   step "Downloading local Qwen models via Ollama (~4 GB, resumes if interrupted)"
   for m in qwen3-vl:4b qwen3-embedding:0.6b; do

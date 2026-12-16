@@ -2,10 +2,13 @@
 
     capture -> quality_gate --(bad)--> persist -> END
                     |
-                  detect (YOLO) -> assess (Qwen VLM) -> fuse -> persist -> decide
-                                                                            |
+                  detect (YOLO) -> assess (Qwen VLM) -> fuse -> persist -> decide -> route
+                                                                                      |
                          (notify | renotify | escalate | resolve) -> report -> notify -> END
                          (none | suppressed)                      -> END
+
+`route` splits the structured VLM facts into work orders for each responsible party
+(boom crew, storm water drains, pollution board, health, ward office, recyclers, control room).
 """
 from __future__ import annotations
 
@@ -22,6 +25,7 @@ from .camera import blur_faces, grab_frame, quality
 from .config import Config
 from .detector import TrashDetector, annotate_status
 from .notifier import Notifier
+from .routing import AUTO_CLOSE_ON_CLEAR, plan_tasks
 from .storage import Store, minutes_since, now_iso
 from .vlm import QwenVLM
 
@@ -52,6 +56,7 @@ class AgentState(TypedDict, total=False):
     incident_id: int | None
     report: str
     notifications: list[dict]
+    tasks: list[dict]
     trace: Annotated[list[str], operator.add]  # step log, appended by every node
 
 
@@ -211,6 +216,40 @@ class PlastifyAgent:
                                        closed_by_observation=st["observation_id"])
         return {"action": action, "incident_id": inc_id, "trace": [f"decide:{action}"]}
 
+    def route(self, st: AgentState) -> AgentState:
+        """Create / refresh one task per responsible party; notify each party only about its own new work."""
+        cam_id = st["camera_id"]
+        parties = self.cfg.get("parties", {})
+        out, new = [], 0
+        closed = 0
+        if 0 <= st["severity"] <= SEVERITY["LOW"]:  # camera sees it clean: field jobs are done
+            closed = self.store.close_tasks(cam_id, AUTO_CLOSE_ON_CLEAR, f"camera verified clear (obs #{st['observation_id']})")
+        verify = self.cfg.get("routing", {}).get("verify_hazards", True)
+        for t in plan_tasks(st, verify_hazards=verify):
+            existing = self.store.open_task(cam_id, t["party"], t["kind"])
+            if existing:
+                self.store.touch_task(existing["id"], evidence=t["evidence"], snapshot=st["snapshot"],
+                                      priority=min(existing["priority"], t["priority"]))
+                out.append({**t, "id": existing["id"], "new": False})
+                continue
+            tid = self.store.create_task(camera_id=cam_id, incident_id=st.get("incident_id"),
+                                         observation_id=st["observation_id"], snapshot=st["snapshot"], **t)
+            new += 1
+            out.append({**t, "id": tid, "new": True})
+            contact = self._party_contact(parties.get(t["party"], {}), st["camera"])
+            if contact:
+                self.notifier.send(st.get("incident_id"), {"email": contact},
+                                   f"[{t['priority']}] {t['title']} (task #{tid})",
+                                   f"{t['instructions']}\n\nEvidence: {t['evidence']}\nCamera {cam_id}, {st['ts']}",
+                                   Path(st["snapshot"]))
+        label = ",".join(sorted({t["party"] for t in out})) or "none"
+        return {"tasks": out, "trace": [f"route:{label} ({new} new{f', {closed} closed' if closed else ''})"]}
+
+    @staticmethod
+    def _party_contact(party: dict, cam: dict) -> str | None:
+        contacts = party.get("contacts") or {}
+        return contacts.get(cam.get("ward")) or contacts.get("default")
+
     def report(self, st: AgentState) -> AgentState:
         cam = st["camera"]
         facts = {
@@ -261,7 +300,7 @@ class PlastifyAgent:
     # ------------------------------------------------------------------ graph
     def _build(self):
         g = StateGraph(AgentState)
-        for name in ("capture", "quality_gate", "detect", "assess", "fuse", "persist", "decide", "report", "notify"):
+        for name in ("capture", "quality_gate", "detect", "assess", "fuse", "persist", "decide", "route", "report", "notify"):
             g.add_node(name, getattr(self, name))
         g.add_edge(START, "capture")
         g.add_edge("capture", "quality_gate")
@@ -272,8 +311,9 @@ class PlastifyAgent:
         g.add_edge("fuse", "persist")
         g.add_conditional_edges("persist", lambda s: "end" if s.get("skip_reason") else "decide",
                                 {"end": END, "decide": "decide"})
+        g.add_edge("decide", "route")
         g.add_conditional_edges(
-            "decide",
+            "route",
             lambda s: "report" if s["action"] in ("notify", "renotify", "escalate", "resolve") else "end",
             {"report": "report", "end": END})
         g.add_edge("report", "notify")

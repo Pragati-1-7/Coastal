@@ -21,6 +21,29 @@ capture ─► quality_gate ──(dark / blurred)──► persist ─► END
                └─ none / suppressed ─► END
 ```
 
+## Who does what: per-party work orders
+Qwen3-VL returns structured facts for every frame: status, % of water covered, flow blocked, water
+condition (clear / murky / black sewage / oily sheen / foamy / discoloured), a fixed list of hazards
+(medical or sharp waste, dead animal, oil or chemical, foam, sewage, fire or smoke, debris, batteries,
+water hyacinth), dumping on the bank, and the dominant waste. The agent's `route` step turns these
+into separate tasks, so each department only sees what it can act on:
+
+| Finding | Party (dashboard panel) | Priority |
+|---|---|---|
+| Uncertain / wrong-scene frame | Plastify control room (human review) | P2 |
+| HIGH / OVERFLOWING waste | Solid Waste Management boom crew | P1-P2 |
+| Water flow blocked | Storm Water Drains dept | P1 |
+| Oily, foamy or discoloured water | Pollution Control Board | P2 |
+| Syringes / medical waste | Public Health (biomedical handler) | P1 |
+| Dead animal, sewage overflow | Public Health & Pest Control | P2 |
+| Fire or smoke, dumping on the bank | Ward office | P1 / P3 |
+| Mostly plastic waste | PlasticPay collectors (collection drive upstream) | P3 |
+
+Each party gets its own notification (ward-specific contacts in `config.yaml` -> `parties`) and its own
+dashboard panel with Acknowledge / Mark done / Dismiss buttons. Repeat sightings update the same task
+instead of creating new ones, and cleaning tasks close automatically when the camera sees the boom clear;
+pollution and health tasks stay open until a person closes them.
+
 ## Why it is cheap
 - A camera is opened only at sampling time: one frame is grabbed, then the stream is released.
 - Frames are checked for darkness and blur before any model runs (night frames are skipped).

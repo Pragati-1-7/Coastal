@@ -20,6 +20,9 @@ This repo has two separate projects that run **fully offline on a laptop** with 
    - **http://localhost:8000**: PlasticPay chat app (try the language switch, the Prices tab and "Sell")
    - **http://localhost:8100**: Plastify control room (upload a nallah photo/video, or run the cameras)
 
+**Faster chat for demos:** open `plasticpay-rag-app/.env` and paste 3-4 API keys (Groq, Gemini, OpenRouter,
+OpenAI or Anthropic). The chatbot rotates through them and falls back to the local model if all run out.
+
 Needs Windows 10/11, about 8 GB of free disk space and 16 GB RAM (8 GB works, slowly). No GPU needed.
 
 To fill the control room with the sample cameras (real nallah photos in `plastify-vision-agent/samples`):

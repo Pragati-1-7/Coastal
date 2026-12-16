@@ -13,7 +13,7 @@ import uuid
 from pathlib import Path
 
 import cv2
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 
 from .camera import IMG_EXT, VIDEO_EXT, sample_video
@@ -75,7 +75,7 @@ def _worker():
                     "needs_review": out.get("needs_review"), "reasons": out.get("reasons"),
                     "incident_id": out.get("incident_id"), "trace": out.get("trace"),
                     "snapshot": Path(out["snapshot"]).name if out.get("snapshot") else None,
-                    "vlm": out.get("vlm"), "seconds": round(time.time() - t0, 1)})
+                    "vlm": out.get("vlm"), "tasks": out.get("tasks", []), "seconds": round(time.time() - t0, 1)})
             job["status"] = "done"
         except Exception as e:
             job["status"], job["error"] = "error", f"{type(e).__name__}: {e}"
@@ -135,6 +135,84 @@ def observations(limit: int = 50):
     return store.list_observations(min(limit, 500))
 
 
+@app.get("/api/parties")
+def parties():
+    out = []
+    for pid, p in cfg.get("parties", {}).items():
+        active = store.list_tasks(pid, active_only=True, limit=500)
+        out.append({"id": pid, "name": p.get("name", pid), "role": p.get("role", ""),
+                    "open": sum(t["status"] == "OPEN" for t in active), "ack": sum(t["status"] == "ACK" for t in active),
+                    "p1": sum(t["priority"] == "P1" for t in active)})
+    return out
+
+
+@app.get("/api/tasks")
+def tasks(party: str | None = None, active: bool = False, limit: int = 100):
+    if party and party not in cfg.get("parties", {}):
+        raise HTTPException(404, "unknown party")
+    cams = {c["id"]: c["name"] for c in cfg["cameras"]}
+    rows = store.list_tasks(party, active_only=active, limit=min(limit, 500))
+    for r in rows:
+        r["camera_name"] = cams.get(r["camera_id"], r["camera_id"])
+        r["snapshot"] = Path(r["snapshot"]).name if r["snapshot"] else None
+    return rows
+
+
+@app.post("/api/tasks/{task_id}")
+def update_task(task_id: int, body: dict = Body(...)):
+    status = str(body.get("status", "")).upper()
+    if status not in ("ACK", "DONE", "DISMISSED", "OPEN"):
+        raise HTTPException(400, "status must be ACK, DONE, DISMISSED or OPEN")
+    note = body.get("note")
+    note = str(note)[:300] if note else None
+    if not store.set_task_status(task_id, status, note):
+        raise HTTPException(404)
+    return {"ok": True}
+
+
+@app.post("/api/tasks/{task_id}/forward")
+def forward_task(task_id: int):
+    """Control room confirmed an AI-suspected hazard: create the real job for the responsible party."""
+    from .notifier import Notifier
+    t = store.get_task(task_id)
+    if not t or not t["payload"] or t["status"] not in ("OPEN", "ACK"):
+        raise HTTPException(404, "no open verification task with that id")
+    job = json.loads(t["payload"])
+    existing = store.open_task(t["camera_id"], job["party"], job["kind"])
+    new_id = existing["id"] if existing else store.create_task(
+        camera_id=t["camera_id"], incident_id=t["incident_id"], observation_id=t["observation_id"],
+        snapshot=t["snapshot"], **{k: job[k] for k in ("party", "kind", "priority", "title", "instructions", "evidence")})
+    store.set_task_status(task_id, "DONE", f"confirmed by control room, forwarded as task #{new_id}")
+    if not existing:
+        cam = cfg.camera(t["camera_id"])
+        contacts = cfg.get("parties", {}).get(job["party"], {}).get("contacts", {})
+        to = contacts.get(cam.get("ward")) or contacts.get("default")
+        if to:
+            Notifier(cfg["notify"], cfg.path(cfg["notify"]["outbox_dir"]), store).send(
+                t["incident_id"], {"email": to}, f"[{job['priority']}] {job['title']} (task #{new_id}, confirmed)",
+                f"{job['instructions']}\n\nConfirmed by the control room.\nEvidence: {job['evidence']}",
+                Path(t["snapshot"]) if t["snapshot"] else None)
+    return {"ok": True, "task_id": new_id}
+
+
+@app.get("/api/booms")
+def booms():
+    latest = {}
+    for o in store.list_observations(300):
+        latest.setdefault(o["camera_id"], o)
+    out = []
+    for c in cfg["cameras"]:
+        o = latest.get(c["id"])
+        v = json.loads(o["vlm_json"] or "null") if o else None
+        out.append({"id": c["id"], "name": c["name"], "ward": c.get("ward"),
+                    "status": o["status"] if o else None, "ts": o["ts"] if o else None,
+                    "source": o["source"] if o else None, "needs_review": bool(o and o["needs_review"]),
+                    "snapshot": Path(o["snapshot"]).name if o and o["snapshot"] else None,
+                    "description": (v or {}).get("description", ""), "water_condition": (v or {}).get("water_condition"),
+                    "hazards": (v or {}).get("hazards", []), "fill_percent": (v or {}).get("fill_percent")})
+    return out
+
+
 @app.get("/snap/{name}")
 def snap(name: str):
     p = (snap_dir / name).resolve()
@@ -144,99 +222,16 @@ def snap(name: str):
 
 
 # ------------------------------------------------------------------ page
-def badge(s: str) -> str:
-    return f'<span class="b" style="background:{BADGE.get(s, "#555")}">{html.escape(s or "")}</span>'
-
-
 @app.get("/", response_class=HTMLResponse)
 def index():
-    cams = {c["id"]: c for c in cfg["cameras"]}
-    latest = {}
-    for o in store.list_observations(300):
-        latest.setdefault(o["camera_id"], o)
-    cards = ""
-    for cid, c in cams.items():
-        o = latest.get(cid)
-        if not o:
-            cards += f'<div class="card"><h3>{html.escape(c["name"])}</h3><p>No samples yet</p></div>'
-            continue
-        vlm = json.loads(o["vlm_json"] or "null") or {}
-        name = Path(o["snapshot"] or "").name
-        cards += (f'<div class="card"><h3>{html.escape(c["name"])}</h3>{badge(o["status"])} '
-                  f'<small>{o["ts"]} via {o["source"]}{" - needs review" if o["needs_review"] else ""}</small>'
-                  f'<a href="/snap/{name}" target="_blank"><img src="/snap/{name}"></a>'
-                  f'<p>{html.escape(vlm.get("description", ""))}</p></div>')
-    rows = "".join(
-        f'<tr><td>#{i["id"]}</td><td>{html.escape(cams.get(i["camera_id"], {}).get("name", i["camera_id"]))}</td>'
-        f'<td>{badge(i["status"])}</td><td>{i["opened_ts"]}</td><td>{i["closed_ts"] or ""}</td>'
-        f'<td><details><summary>report</summary><pre>{html.escape(i["report"] or "")}</pre></details></td></tr>'
-        for i in store.list_incidents())
-    options = "".join(f'<option value="{html.escape(c)}">{html.escape(v["name"])} ({html.escape(c)})</option>'
-                      for c, v in cams.items())
-    accept = ",".join(sorted(IMG_EXT | VIDEO_EXT))
-    return PAGE.format(cards=cards, rows=rows, options=options, accept=accept,
-                       per_hour=3600 // cfg["sampling"]["interval_seconds"], max_mb=MAX_UPLOAD_MB,
-                       colors=json.dumps(BADGE))
+    options = "".join(f'<option value="{html.escape(c["id"])}">{html.escape(c["name"])} ({html.escape(c["id"])})</option>'
+                      for c in cfg["cameras"])
+    page = PAGE
+    for k, v in {"%OPTIONS%": options, "%ACCEPT%": ",".join(sorted(IMG_EXT | VIDEO_EXT)),
+                 "%PER_HOUR%": str(3600 // cfg["sampling"]["interval_seconds"]), "%MAX_MB%": str(MAX_UPLOAD_MB),
+                 "%COLORS%": json.dumps(BADGE)}.items():
+        page = page.replace(k, v)
+    return page
 
 
-PAGE = """<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Plastify Control Room</title>
-<style>body{{font-family:system-ui,sans-serif;margin:24px;background:#f4f6f8;color:#1b2631}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}}
-.card{{background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 3px #0002}}
-.card img{{width:100%;border-radius:6px;margin-top:8px}}.b{{color:#fff;padding:2px 8px;border-radius:10px;font-size:12px}}
-table{{width:100%;background:#fff;border-collapse:collapse;margin-top:16px}}td,th{{padding:8px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}}
-pre{{white-space:pre-wrap;font-size:12px;max-width:600px}}
-#up{{display:flex;flex-wrap:wrap;gap:10px;align-items:center}}#up select,#up input{{font-size:15px;padding:6px}}
-#drop{{border:2px dashed #90a4ae;border-radius:10px;padding:18px;text-align:center;flex-basis:100%;cursor:pointer;background:#fafcfd}}
-#drop.over{{background:#e3f2fd;border-color:#1e88e5}}#preview{{max-height:180px;border-radius:6px;display:none;margin-top:8px}}
-button{{background:#1b5e20;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:15px;cursor:pointer}}
-button:disabled{{opacity:.5}}.res{{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:12px}}
-.res img{{width:100%;border-radius:6px}}.muted{{color:#607d8b;font-size:13px}}</style></head><body>
-<h1>Plastify Control Room</h1><p class="muted">Boom cameras sampled {per_hour}x per hour.</p>
-
-<div class="card"><h2>Analyse an image or video</h2>
-<form id="up">
-  <label>Camera / boom <select name="camera_id">{options}</select></label>
-  <label><input type="checkbox" name="use_vlm" checked> Use Qwen VLM</label>
-  <label>Video frames to sample <input type="number" name="frames" min="1" max="10" value="3" style="width:60px"></label>
-  <div id="drop">Drop an image or video here, or click to choose (max {max_mb} MB)
-    <input type="file" name="file" id="file" accept="{accept}" hidden><div id="fname" class="muted"></div>
-    <img id="preview"></div>
-  <button id="go" type="submit" disabled>Analyse</button><span id="st" class="muted"></span>
-</form>
-<div id="results" class="res"></div></div>
-
-<h2>Live booms</h2><div class="grid">{cards}</div><h2>Incidents</h2>
-<table><tr><th>ID</th><th>Boom</th><th>Status</th><th>Opened (UTC)</th><th>Closed</th><th></th></tr>{rows}</table>
-<script>
-const $=s=>document.querySelector(s), fileIn=$('#file'), drop=$('#drop');
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[c]));
-const COLORS={colors};
-drop.onclick=()=>fileIn.click();
-drop.ondragover=e=>{{e.preventDefault();drop.classList.add('over')}};
-drop.ondragleave=()=>drop.classList.remove('over');
-drop.ondrop=e=>{{e.preventDefault();drop.classList.remove('over');fileIn.files=e.dataTransfer.files;picked()}};
-fileIn.onchange=picked;
-function picked(){{const f=fileIn.files[0]; if(!f) return; $('#fname').textContent=f.name+' ('+(f.size/1048576).toFixed(1)+' MB)';
-  const p=$('#preview'); if(f.type.startsWith('image/')){{p.src=URL.createObjectURL(f);p.style.display='inline'}} else p.style.display='none';
-  $('#go').disabled=false;}}
-$('#up').onsubmit=async e=>{{e.preventDefault(); const fd=new FormData(e.target); fd.set('use_vlm',e.target.use_vlm.checked);
-  $('#go').disabled=true; $('#st').textContent='Uploading...'; $('#results').innerHTML='';
-  const r=await fetch('/api/analyze',{{method:'POST',body:fd}}); const j=await r.json();
-  if(!r.ok){{$('#st').textContent='Error: '+(j.detail||r.status); $('#go').disabled=false; return;}}
-  poll(j.job_id);}};
-async function poll(id){{const t0=Date.now();
-  while(true){{const j=await (await fetch('/api/jobs/'+id)).json(); render(j);
-    const secs=Math.round((Date.now()-t0)/1000);
-    $('#st').textContent=j.status==='queued'?'Queued...':j.status==='running'?`Analysing ${{j.results.length}}/${{j.total??'?'}} frames... ${{secs}}s (VLM on CPU can take 1-3 min per frame)`:
-      j.status==='error'?'Error: '+j.error:'Done in '+secs+'s. Refresh the page to see updated incidents.';
-    if(j.status==='done'||j.status==='error'){{$('#go').disabled=false;break;}}
-    await new Promise(r=>setTimeout(r,2000));}}}}
-function render(j){{$('#results').innerHTML=j.results.map(r=>`<div class="card">
-  <span class="b" style="background:${{COLORS[r.status]||'#555'}}">${{esc(r.status)}}</span>
-  ${{r.video_time_s!=null?`<small> at ${{r.video_time_s}} s</small>`:''}} <small>action: <b>${{esc(r.action||'none')}}</b>${{r.needs_review?' - needs review':''}} (${{r.seconds}}s)</small>
-  ${{r.snapshot?`<a href="/snap/${{r.snapshot}}" target="_blank"><img src="/snap/${{r.snapshot}}"></a>`:''}}
-  ${{r.vlm?`<p>${{esc(r.vlm.description)}}</p>`:''}}
-  <ul class="muted">${{(r.reasons||[]).map(x=>`<li>${{esc(x)}}</li>`).join('')}}</ul></div>`).join('');}}
-</script></body></html>"""
+PAGE = (Path(__file__).parent / "dashboard.html").read_text(encoding="utf-8")

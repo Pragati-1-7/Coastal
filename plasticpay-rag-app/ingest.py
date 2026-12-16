@@ -51,7 +51,7 @@ def main():
     B = 16
     for i in range(0, len(docs), B):
         batch = docs[i:i + B]
-        vecs = embed([d["text"] for d in batch])
+        vecs = embed([d["text"] for d in batch], timeout=300)
         col.add(ids=[hashlib.md5(d["text"].encode()).hexdigest()[:16] + f"-{i + j}" for j, d in enumerate(batch)],
                 documents=[d["text"] for d in batch], embeddings=vecs,
                 metadatas=[{"source": d["source"], "title": d["title"]} for d in batch])

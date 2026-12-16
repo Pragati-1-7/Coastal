@@ -70,6 +70,10 @@ foreach ($proj in @("plastify-vision-agent", "plasticpay-rag-app")) {
     if ($LASTEXITCODE -ne 0) { throw "pip install failed for $proj" }
 }
 
+# chatbot cloud keys template (optional; the app works without keys, just slower)
+$envFile = Join-Path $root "plasticpay-rag-app\.env"
+if (-not (Test-Path $envFile)) { Copy-Item (Join-Path $root "plasticpay-rag-app\.env.example") $envFile }
+
 # 3. local models --------------------------------------------------------------
 if (-not $SkipModels) {
     Step "Downloading local Qwen models via Ollama (~4 GB, resumes if interrupted)"

@@ -14,6 +14,9 @@ import numpy as np
 from pydantic import BaseModel, Field, ValidationError
 
 Status = Literal["EMPTY", "LOW", "MODERATE", "HIGH", "OVERFLOWING", "UNCLEAR"]
+WaterCondition = Literal["clear", "murky", "black_sewage", "oily_sheen", "foamy", "discoloured", "not_visible"]
+Hazard = Literal["sharp_or_medical", "dead_animal", "oil_or_chemical", "foam", "sewage", "fire_or_smoke",
+                 "construction_debris", "batteries_or_e_waste", "water_hyacinth"]
 
 
 class VLMAssessment(BaseModel):
@@ -22,8 +25,10 @@ class VLMAssessment(BaseModel):
     fill_percent: int = Field(ge=0, le=100, description="Percent of the visible water surface covered by floating waste")
     boom_visible: bool = Field(description="A floating trash boom / barrier is visible (often it is not)")
     water_flow_blocked: bool
+    water_condition: WaterCondition = Field("not_visible", description="Colour/state of the water itself")
+    dumping_on_bank: bool = Field(False, description="Garbage piles dumped on the bank or road next to the water")
     dominant_waste: list[str] = Field(default_factory=list, max_length=6)
-    hazards: list[str] = Field(default_factory=list, max_length=6)
+    hazards: list[Hazard] = Field(default_factory=list, max_length=6, description="Only hazards clearly visible")
     confidence: float = Field(ge=0, le=1)
     description: str = Field(max_length=400)
 
@@ -52,6 +57,14 @@ Rules:
 - Waste inside a boat, cart, sack or held by a person is being collected; it is NOT floating waste.
 - Ignore people, vehicles and buildings; judge only the water channel.
 - Set waterway_visible=false only if no drain, canal, river or creek water is in the frame.
+- fill_percent: your estimate of how much of the visible water surface is covered by waste, 0-100.
+  It must match the status: EMPTY 0-5, LOW 5-15, MODERATE 15-40, HIGH 40-75, OVERFLOWING 75-100.
+- water_condition: the water itself (black_sewage = black/grey sewage water; oily_sheen = rainbow film;
+  foamy = white chemical foam; discoloured = unusual colours like red, blue or bright green).
+- hazards: almost always an EMPTY list []. Add an item only if you can point to that exact object in the image:
+  syringes/needles/blister packs -> sharp_or_medical; an animal body -> dead_animal; visible smoke or flames ->
+  fire_or_smoke; green floating plants -> water_hyacinth. Ordinary plastic, bags, dirt or dark water are NOT hazards.
+- dumping_on_bank: true if garbage is piled on the bank, slope or road next to the water.
 
 Reply ONLY with JSON matching the schema."""
 
